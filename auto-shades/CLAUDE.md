@@ -20,8 +20,12 @@ by design — it's a rental.
   is why this library was chosen over the closer Jersey City one —
   same-session iteration instead of a two-week mail loop.
 - **Non-resident**, so no priority queue status.
-- Filament availability is unconfirmed; assume PLA. Ask about PETG
-  if a window turns out to be sun-exposed.
+- **Every printed part is white.** Not a preference to trade away
+  — all four parts, all three sets, no contrast pieces. If PETG
+  is needed for a sunny window, it must be white PETG.
+- Filament availability is unconfirmed; assume PLA. White PLA is
+  the most commonly stocked colour, so this is a low-risk ask,
+  but confirm before travelling.
 - Printer model at Piscataway is **unconfirmed** — needed to pick
   the right OrcaSlicer profile for weight/time estimates.
 

@@ -2,7 +2,7 @@
 
 Automating existing bead-chain blinds with a 3D-printed drive wheel, a stepper motor, and ESPHome, controlled from Home Assistant. No cloud, no subscription, no modification to the blinds themselves.
 
-**Scope:** 3 windows. **Estimated total:** ~$75–95 including printing.
+**Scope:** 3 windows, one self-contained unit each. **Estimated total:** ~$140 including printing.
 
 ---
 
@@ -26,17 +26,19 @@ Prices are ballpark as of mid-2026 and will drift. Multi-packs are noted because
 |---|---|---|---|---|
 | Stepper motor | 3 | 28BYJ-48 5V (5-pack, e.g. ELEGOO/GeeekPi) | $13 / 5-pack | Comes bundled with ULN2003 boards you won't use if going TMC2209 — keep as backup |
 | Stepper driver | 3 | TMC2209 v1.2 (5-pack) | $18 / 5-pack | The quiet option. Requires the motor mod below |
-| Microcontroller | 1–3 | ESP32-C3 SuperMini or Wemos D1 Mini (3-pack) | $15 / 3-pack | One ESP32 can drive all 3 motors if the windows are close together; otherwise one per window |
-| Power supply | 1–3 | 12V 2A DC adapter with barrel jack | $9 each | 12V gives the TMC2209 more headroom than 5V |
-| Buck converter | 1–3 | LM2596 or MP1584 step-down module (5-pack) | $10 / 5-pack | Drops 12V → 5V to power the ESP32 |
-| DC barrel jack adapter | 1–3 | Screw-terminal barrel jack (10-pack) | $7 / 10-pack | Saves cutting up the adapter's plug |
+| Microcontroller | 3 | ESP32-C3 SuperMini (3-pack) | $15 / 3-pack | One per window. One ESP32 could drive all three if the windows are adjacent, but the housing is a self-contained unit |
+| Power supply | 3 ports | 5V 2A per port USB-C charger | $20 / 3-port | See the power note below — this design is 5V throughout |
+| USB-C breakout | 3 | 5V breakout board (5-pack) | $8 / 5-pack | Panel-mounts in the housing base. Keeps motor current out of the ESP32's USB traces |
+| Push button | 3 | 12mm panel-mount momentary (10-pack) | $9 / 10-pack | One button per unit, garage-door behaviour |
 
 ### Wiring and hardware
 
 | Item | Qty | What to buy | Est. price | Notes |
 |---|---|---|---|---|
 | Dupont jumper wires | 1 kit | Male-female assorted, 120pc | $7 | Usually included free with the stepper multi-pack |
-| Screw assortment | 1 kit | M3 + M4 metric kit | $12 | For mounting the printed case |
+| M3 self-tapping screws | 24 | 8–10mm, assortment kit | $10 | 8 per unit: 2 motor, 2 chain keeper, 4 back plate |
+| #8 wood screws | 6 | 1.25", countersunk | $6 | Two per unit into the window casing. Pre-drill |
+| Clear acrylic | 3 pieces | 2mm, 6×6" sheet | $8 | Score and snap to 38 × 36mm |
 | Drywall anchors | 1 pack | Self-drilling plastic anchors | $6 | Depends on your wall; skip if mounting into the window frame |
 | EPDM foam tape | 1 roll | 1/8" thick weatherstrip tape | $8 | Vibration isolation between case and wall — see noise section |
 | Perfboard or terminal blocks | optional | Small prototyping board | $8 | Cleaner than bare Dupont connections if you want it permanent |
@@ -46,19 +48,21 @@ Prices are ballpark as of mid-2026 and will drift. Multi-packs are noted because
 
 | Item | Qty | Source | Est. price | Notes |
 |---|---|---|---|---|
-| Drive wheel + motor case + cord guide | 3 sets | Piscataway Public Library (MiY makerspace), $0.10/gram | ~$12 total | ~40g per set at 40–50% infill |
-| Electronics box | 3 | Same, or off-the-shelf ABS box | ~$3 total printed | Houses ESP32 + driver + buck converter |
+| Housing body, back plate, cord guide, drive wheel | 3 sets | Piscataway Public Library (MiY makerspace), $0.10/gram | ~$9 total | 30g per set at 45% infill, measured from the exported STLs. **White filament — every part.** |
+| 2mm clear acrylic window | 3 | One 6×6" sheet, score and snap | ~$8 | The only part that is not printed and not white |
 
-**Filament choice:** PLA is fine. If any window gets strong direct afternoon sun, PETG is worth asking for instead — PLA softens around 60°C and a south-facing window sill can get there in summer.
+**Filament choice:** PLA is fine, and **every printed part is white** — all four parts, all three sets, no contrast pieces. White PLA is the most commonly stocked colour at a makerspace, so this is a low-risk ask, but confirm it before travelling rather than after. If any window gets strong direct afternoon sun, ask for **white PETG** instead — PLA softens around 60°C and a south-facing sill can reach it. Colour choice is thinner in PETG than PLA, so that is the request most likely to go unmet.
 
 ### Optional upgrades
 
 | Item | Qty | What to buy | Est. price | Notes |
 |---|---|---|---|---|
 | Reed switch / endstop | 3 | Magnetic reed switch, normally open | $9 / pack | Gives a hard "fully open" reference so position never drifts |
-| Small project enclosure | 1–3 | ABS project box | $10 / pack | Tidies up the ESP32 + driver if it's visible |
+| 2-pin JST pigtails | 3 | JST-XH assortment | $8 / kit | So the front-panel button unplugs instead of being desoldered when the body comes off |
 
-**Running total:** roughly $75–95 for all three windows, with spare parts left over from every multi-pack.
+**Running total:** roughly $140 for all three windows, about $47 each, with spares left over from every multi-pack.
+
+That is above this plan's original $75–95, and the difference is scope rather than drift: the early estimate assumed one ESP32 and one supply might serve all three blinds. Each window now gets a self-contained unit with its own controller, button and cord. Trim it back by sharing one ESP32 between two adjacent windows, or by omitting the button on any unit that will only ever be driven from Home Assistant.
 
 ---
 
@@ -86,9 +90,9 @@ After the mod, the wire pairs are: blue/pink = coil A, yellow/orange = coil B.
 
 | TMC2209 pin | Connects to |
 |---|---|
-| VM | 12V from power supply (+) |
+| VM | 5V from the USB-C breakout (+) |
 | GND (power) | Power supply (−) |
-| VIO | ESP32 3.3V |
+| VIO | 5V from the USB-C breakout (+) |
 | GND (logic) | ESP32 GND |
 | EN | ESP32 GPIO (any free pin) — pull LOW to enable |
 | STEP | ESP32 GPIO |
@@ -99,10 +103,15 @@ After the mod, the wire pairs are: blue/pink = coil A, yellow/orange = coil B.
 
 ### Power
 
-- 12V adapter → screw-terminal barrel jack → splits two ways:
-  - Direct to TMC2209 **VM**
-  - To buck converter input; buck output set to **5V**, feeding the ESP32's 5V pin
-- Set the buck converter's output voltage with its trim pot **before** connecting the ESP32. Measure with a multimeter. Sending 12V into a 5V pin kills the board instantly.
+**This design is 5V end to end.** Earlier drafts of this plan used a 12V supply with a buck converter down to 5V for the ESP32. That was dropped: the 28BYJ-48 is natively a 5V motor and the TMC2209 runs down to about 4.75V, so at the speeds a blind moves the 12V headroom bought nothing and cost a buck converter and a barrel jack inside every housing. It also means one USB-C cord per unit and no adapter to set up with a multimeter.
+
+- USB-C charger → USB-C breakout board panel-mounted in the housing base
+- Breakout 5V and GND split two ways: to the ESP32's 5V pin, and to the TMC2209's **VM** and **VIO**
+- Budget about 0.7A per unit: two coils at ~250mA plus the ESP32. A 2A port is ample.
+
+The breakout is deliberately a separate board rather than powering everything through the ESP32's own USB socket — half an amp of motor current is more than a SuperMini's USB traces and protection diode are meant to pass.
+
+If a blind turns out stiff enough to stall at 5V, going back to 12V is a supply swap plus a buck converter; nothing in the printed parts changes.
 
 ### Two critical warnings
 
@@ -177,11 +186,11 @@ Once flashed, Home Assistant auto-discovers the device. No manual integration se
 Everything visible is printed, so the finished result looks deliberate rather than improvised. Four printed pieces per window:
 
 1. **Drive wheel** — the sprocket that sits on the motor shaft
-2. **Motor case** — encloses the motor body, carries the mounting slots
-3. **Cord guide** — retaining piece holding the chain against the wheel
-4. **Electronics box** — a plain rectangular enclosure for the ESP32, TMC2209, and buck converter
+2. **Housing body** — one box holding the motor at the top and the ESP32, TMC2209 and USB-C breakout below, with an acrylic window and the button on the front face. Replaces what earlier drafts split into a motor case and a separate electronics box.
+3. **Back plate** — carries the vertical tensioning slots and the foam pocket, and stays screwed to the casing when the body lifts off
+4. **Cord guide** — chain keeper over the bottom arc of the wheel
 
-Without the fourth, you end up with a clean motor housing and a bare circuit board hanging beside it.
+The front face is structural rather than a removable lid, because the motor mounts to it. Servicing happens from the back.
 
 ### Where to screw it
 
@@ -282,9 +291,9 @@ Resist the urge to build all three at once. Whatever goes wrong will go wrong th
 
 | Category | Estimated cost |
 |---|---|
-| Core electronics | $55–70 |
-| Wiring and hardware | $15–25 |
-| 3D printing (3 sets) | ~$12 |
-| **Total** | **~$75–95** |
+| Core electronics | ~$92 |
+| Wiring and hardware | ~$39 |
+| 3D printing (3 sets, ~90g white PLA) | ~$9 |
+| **Total** | **~$140**, about $47 per window |
 
-Compared to commercial smart blind motors at $60–100 *per window* — most of them cloud-dependent — this comes in under the price of a single one, works entirely on your local network, and leaves you with spare parts for the next project.
+Compared to commercial smart blind motors at $60–100 *per window* — most of them cloud-dependent — three of these come in around the price of two, work entirely on your local network, and leave you with spares from every multi-pack.

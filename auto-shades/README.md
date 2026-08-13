@@ -24,9 +24,83 @@ save.
 **placeholders**. Measure the real chain first: lay 10 beads
 against a ruler, measure end to end, divide by 10.
 
-Then print one drive wheel alone — roughly 2–3 grams, about a
-quarter at library rates — and check the fit before committing to
-full sets.
+Then print one drive wheel alone — 1.9 g, about a quarter at
+library rates — and check the fit before committing to full sets.
+
+## What to buy
+
+Three windows, one self-contained unit per window. Prices are
+ballpark and multi-packs are noted where the pack costs about what
+a single costs.
+
+**Electronics**
+
+| Item | Need | Buy | Est. |
+|---|---|---|---|
+| 28BYJ-48 stepper, 5V | 3 | 5-pack | $13 |
+| TMC2209 stepper driver v1.2 | 3 | 5-pack | $18 |
+| ESP32-C3 SuperMini | 3 | 3-pack | $15 |
+| USB-C breakout board, 5V out | 3 | 5-pack | $8 |
+| USB-C charger, 5V 2A per port | 3 ports | one 3-port 30W+ | $20 |
+| USB-C cables | 3 | 3-pack | $9 |
+| 12mm panel-mount momentary button | 3 | 10-pack | $9 |
+| Dupont jumper wires, male-female | 1 kit | 120pc | $7 |
+
+**Hardware**
+
+| Item | Need | Buy | Est. |
+|---|---|---|---|
+| M3 self-tapping screws, 8–10mm | 24 | assortment kit | $10 |
+| #8 wood screws, 1.25", countersunk | 6 | small box | $6 |
+| 2mm clear acrylic | 3 × 38 × 36mm | one 6×6" sheet | $8 |
+| EPDM foam tape, 1/8" | 1 roll | weatherstrip roll | $8 |
+| Double-sided tape or clear silicone | trace | — | $5 |
+
+**Printing** — about 30 g per window, so ~$9 for all three at the
+library's $0.10/g. Breakdown at 45% infill: housing body 21.5 g,
+back plate 5.2 g, cord guide 1.8 g, drive wheel 1.9 g.
+
+**Running total: roughly $140**, about $47 per window, with spares
+left over from every pack. That is above the $75–95 in the build
+plan, and the difference is honest scope: the plan assumed one
+ESP32 might drive all three blinds off one supply. This design is
+one self-contained unit per window — its own ESP, its own button,
+its own cord — which is what you asked for and costs three of
+everything.
+
+Trim it by dropping to one ESP32 driving two nearby windows, or by
+skipping the button on units you will only ever control from Home
+Assistant.
+
+**Screw count per unit**, since the M3s are easy to under-buy:
+2 motor, 2 chain keeper, 4 back plate = 8, so 24 across three.
+
+**Not on this list:** a multimeter, for setting the TMC2209's
+current limit by its Vref pad. Assumed you have one.
+
+24 of the M3s and all 6 wood screws are structural; the wood
+screws want pre-drilling into the casing.
+
+## Filament
+
+**Every printed part is white.** All four parts, all three sets —
+no accent colours, no contrast pieces. White PLA is also the
+single most commonly stocked colour at a library makerspace, so
+this is the lowest-risk request to make, but confirm it before
+you go rather than after.
+
+Two knock-ons:
+
+- If a window turns out to be sun-exposed and PETG is the right
+  call, ask specifically for **white** PETG. Colour availability
+  in PETG is thinner than in PLA and this is the constraint most
+  likely to go unmet.
+- White reflects rather than absorbs, which slightly helps the
+  one thermal worry here — PLA softens around 60°C and a sunny
+  sill can reach it.
+
+The acrylic window is the only part that is not white, and it is
+bought, not printed.
 
 ## Layout
 
