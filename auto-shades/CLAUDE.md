@@ -27,6 +27,10 @@ by design — it's a rental.
 
 ## Repo layout
 
+This project lives in `auto-shades/` inside the `printechs` repo,
+which is a container for print projects. Paths below are relative
+to `auto-shades/`; run `make` from there.
+
 ```
 scad/       OpenSCAD sources. params.scad holds every dimension.
 stl/        Exported meshes. Regenerate with `make`; not hand-edited.
@@ -43,6 +47,17 @@ docs/       Build plan, shared with others.
 - The wheel's core radius must equal `pitch_r` exactly. If the
   core were larger, each pocket's mouth would be narrower than a
   bead and the chain could not seat. Don't "improve" this.
+- The set screw lives in a hub boss stacked above the chain
+  channel, not in the wheel body. It is not a stylistic choice:
+  the clear radial distance from a bead pocket to the best
+  possible screw axis reduces to exactly `bead_pitch/2`,
+  regardless of `n_pockets`, and that is 2.0mm against the
+  3.25mm a 2.5mm screw needs. Any radial hole through the wheel
+  body breaks into a pocket. Don't move it back.
+- The set screw rides low in the boss rather than centred in it.
+  The wheel consumes 6.8 of the shaft's 10mm, so there is very
+  little shaft left to clamp. `make check` warns if the hole
+  clears the end of the shaft.
 - Every geometry file ends with `echo()` calls reporting derived
   dimensions. Keep them — they're the fastest way to catch a
   parameter change that silently broke something.
@@ -54,12 +69,20 @@ docs/       Build plan, shared with others.
 
 ## Current status
 
-- `drive_wheel.scad` — written, renders manifold, untested against
-  a real chain.
+- `drive_wheel.scad` — written, renders manifold in both the plain
+  and set-screw configurations, untested against a real chain.
 - `motor_case.scad` — not started. Needs vertical mounting slots
   (for chain tensioning), a recessed pocket for foam isolation
   tape, and countersunk screw holes.
-- `cord_guide.scad` — not started.
+- `cord_guide.scad` — not started, and it is the part that keeps
+  the chain in the pockets. The wheel alone retains nothing: the
+  flanges stop sideways walk-off and the pockets stop
+  circumferential slip, but nothing resists the chain lifting
+  radially off the wheel. Engagement depends entirely on wrap
+  angle and tension, exactly like a bicycle chainring, and the
+  slack side of a blind chain has almost no tension in it. The
+  guide is the derailleur cage equivalent. Until it exists,
+  "chain skips out of the pockets" is expected, not a bug.
 - `electronics_box.scad` — not started.
 - ESPHome config — not started.
 

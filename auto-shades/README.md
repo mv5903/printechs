@@ -41,6 +41,8 @@ full sets.
 ## Status
 
 - [x] Drive wheel — renders manifold, untested against real chain
+- [ ] Cord guide — **required for the wheel to work at all.** The
+      wheel does not capture the chain; see CLAUDE.md.
 - [ ] Measure actual chain, replace placeholder dimensions
 - [ ] Motor case (mounting slots, foam pocket, countersinks)
 - [ ] Cord guide
