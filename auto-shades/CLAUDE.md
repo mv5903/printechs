@@ -71,20 +71,43 @@ docs/       Build plan, shared with others.
 
 - `drive_wheel.scad` — written, renders manifold in both the plain
   and set-screw configurations, untested against a real chain.
-- `motor_case.scad` — not started. Needs vertical mounting slots
-  (for chain tensioning), a recessed pocket for foam isolation
-  tape, and countersunk screw holes.
-- `cord_guide.scad` — not started, and it is the part that keeps
-  the chain in the pockets. The wheel alone retains nothing: the
-  flanges stop sideways walk-off and the pockets stop
-  circumferential slip, but nothing resists the chain lifting
-  radially off the wheel. Engagement depends entirely on wrap
-  angle and tension, exactly like a bicycle chainring, and the
-  slack side of a blind chain has almost no tension in it. The
-  guide is the derailleur cage equivalent. Until it exists,
-  "chain skips out of the pockets" is expected, not a bug.
-- `electronics_box.scad` — not started.
-- ESPHome config — not started.
+- `housing.scad` + `housing_body.scad` / `back_plate.scad` —
+  written, both render manifold. One box: motor at the top with
+  the wheel exposed outside it, ESP32 + TMC2209 + USB-C breakout
+  below behind an acrylic window, single USB-C cord out of the
+  base, one panel button on the front. Replaces what the build
+  plan called motor_case and electronics_box.
+- `assembly.scad` — view only, never printed. Housing, wheel,
+  keeper, chain and mock components in place. Check collisions
+  here before spending filament.
+- `cord_guide.scad` — the chain keeper. Insurance, not a
+  load-bearing requirement. What actually holds the chain in the
+  pockets is wrap angle plus tension: the wheel sits at the
+  bottom of a hanging loop with both runs rising to the headrail
+  clutch, so the resultant of the two tensions presses the chain
+  into the wheel, the same way a bicycle chainring works. This is
+  also why the mounting slots are vertical — sliding the housing
+  down stretches the loop over the wheel and is what creates that
+  tension. The keeper covers the slack cases: startup jolt,
+  direction reversal, a chain that has stretched with age.
+- `esphome/auto-shade.yaml` — written, never flashed. One-button
+  garage-door logic: pressing while moving stops, pressing again
+  reverses. Also exposes a normal HA `cover`.
+
+## The shaft budget
+
+The single tightest constraint in the whole design, and the one
+that kills features. The 28BYJ-48 shaft is 10mm. The housing's
+front wall takes `hub_face_t` of it and the wheel takes `wheel_h`.
+That is the entire budget, and it has already ruled out three
+obvious ideas: recessing the wheel into the front face, the
+set-screw hub boss (needs 10.8mm, has 7.6mm), and running the
+4.5/6.0 chain without thinning `hub_face_t`. Thinning that face
+trades shaft length for chain clearance one-for-one. Both ends
+are guarded — `housing_body.scad` warns on either.
+
+Check `make check` output before assuming a parameter change was
+harmless.
 
 ## Open questions
 

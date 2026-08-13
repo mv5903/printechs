@@ -1,7 +1,7 @@
 SCAD    := openscad
 SRCDIR  := scad
 OUTDIR  := stl
-PARTS   := drive_wheel
+PARTS   := drive_wheel housing_body back_plate cord_guide
 STLS    := $(addprefix $(OUTDIR)/,$(addsuffix .stl,$(PARTS)))
 
 all: $(STLS)

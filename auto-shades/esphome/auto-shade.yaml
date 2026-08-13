@@ -1,0 +1,122 @@
+# ============================================================
+# One blind. Copy per window, changing name/friendly_name and the
+# two calibrated step counts.
+#
+# Wiring assumed (ESP32-C3 SuperMini -> TMC2209):
+#   GPIO4 STEP   GPIO5 DIR   GPIO6 EN   GPIO7 button to GND
+#   5V and GND to both the ESP32 and the driver's VM/GND, from
+#   the USB-C breakout in the housing.
+#
+# Before first run: turn the driver's current trimpot fully
+# counter-clockwise, then bring it up until the blind moves
+# reliably. The 28BYJ-48 wants roughly 200-250mA per coil.
+# Never unplug the motor with the driver powered.
+# ============================================================
+
+substitutions:
+  name: auto-shade-bedroom
+  friendly: "Bedroom Blind"
+  # Found empirically: jog in increments, note where the blind
+  # tops out and bottoms out, paste the numbers here.
+  open_steps: "0"
+  closed_steps: "4096"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly}
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+logger:
+api:
+  encryption:
+    key: !secret api_key
+ota:
+  - platform: esphome
+    password: !secret ota_password
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+globals:
+  # Which way the last movement was heading. Survives a reboot so
+  # the button still does the expected thing after a power cut.
+  - id: was_opening
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
+
+stepper:
+  # The a4988 platform speaks plain step/dir, which is what the
+  # TMC2209 wants in this mode.
+  - platform: a4988
+    id: shade_motor
+    step_pin: GPIO4
+    dir_pin: GPIO5
+    # A4988 SLEEP is active HIGH-to-run; TMC2209 EN is active LOW.
+    # Opposite senses, hence inverted - without this the driver is
+    # disabled exactly when ESPHome thinks it is enabled.
+    sleep_pin:
+      number: GPIO6
+      inverted: true
+    max_speed: 250 steps/s
+    acceleration: 200 steps/s^2
+    deceleration: 200 steps/s^2
+
+script:
+  # Garage-door button semantics, all on one input:
+  #   moving  -> stop, and remember which way we were going
+  #   stopped -> set off in the opposite direction to last time
+  - id: garage_button
+    then:
+      - lambda: |-
+          auto *m = id(shade_motor);
+          if (m->current_position != m->target_position) {
+            id(was_opening) = (m->target_position < m->current_position);
+            m->set_target(m->current_position);
+          } else if (id(was_opening)) {
+            m->set_target(${closed_steps});
+            id(was_opening) = false;
+          } else {
+            m->set_target(${open_steps});
+            id(was_opening) = true;
+          }
+
+binary_sensor:
+  - platform: gpio
+    name: "${friendly} Button"
+    pin:
+      number: GPIO7
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on: 20ms
+    on_press:
+      - script.execute: garage_button
+
+cover:
+  - platform: template
+    name: ${friendly}
+    device_class: shade
+    lambda: |-
+      if (id(shade_motor)->current_position <= ${open_steps})
+        return COVER_OPEN;
+      return COVER_CLOSED;
+    open_action:
+      - stepper.set_target:
+          id: shade_motor
+          target: ${open_steps}
+      - lambda: 'id(was_opening) = true;'
+    close_action:
+      - stepper.set_target:
+          id: shade_motor
+          target: ${closed_steps}
+      - lambda: 'id(was_opening) = false;'
+    stop_action:
+      - lambda: |-
+          id(shade_motor)->set_target(id(shade_motor)->current_position);

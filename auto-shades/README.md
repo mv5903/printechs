@@ -34,18 +34,27 @@ full sets.
 |---|---|
 | `scad/params.scad` | Every dimension. Edit here, not in geometry files. |
 | `scad/drive_wheel.scad` | Bead-chain sprocket |
+| `scad/housing.scad` | Enclosure modules, shared by the two printable wrappers |
+| `scad/housing_body.scad` | Main box: motor, boards, window, button |
+| `scad/back_plate.scad` | Wall plate with the tensioning slots |
+| `scad/cord_guide.scad` | Chain keeper |
+| `scad/assembly.scad` | Everything together. View only, never printed. |
 | `stl/` | Build output. Regenerated, not hand-edited. |
 | `esphome/` | Device config |
 | `docs/` | Build plan |
 
 ## Status
 
-- [x] Drive wheel — renders manifold, untested against real chain
-- [ ] Cord guide — **required for the wheel to work at all.** The
-      wheel does not capture the chain; see CLAUDE.md.
+Everything below renders manifold. Nothing has been printed, and
+no dimension has been checked against a physical part.
+
+- [x] Drive wheel
+- [x] Housing body and back plate
+- [x] Cord guide — chain keeper. Insurance against slack and
+      direction reversal; tension does the real retaining.
+- [x] ESPHome config, one-button garage-door logic
 - [ ] Measure actual chain, replace placeholder dimensions
-- [ ] Motor case (mounting slots, foam pocket, countersinks)
-- [ ] Cord guide
-- [ ] Electronics box
-- [ ] ESPHome config
+- [ ] Check every value in the COMPONENTS block of `params.scad`
+      against the parts as delivered
+- [ ] 2mm clear acrylic offcut for the window
 - [ ] Confirm Piscataway printer model and filament options
