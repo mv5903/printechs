@@ -11,12 +11,14 @@ $(OUTDIR)/%.stl: $(SRCDIR)/%.scad $(SRCDIR)/params.scad
 	$(SCAD) -o $@ $<
 
 # Render every part and report whether the mesh is manifold.
-# "Simple: yes" means it is. Anything else will not slice.
+# Look for "(manifold)" and "Status: NoError" in the output — that
+# combination means it will slice. Anything else will not.
+# (OpenSCAD <= 2021 phrased this as "Simple: yes"; both are matched.)
 check:
 	@for p in $(PARTS); do \
 		echo "=== $$p ==="; \
 		$(SCAD) -o /tmp/$$p.stl $(SRCDIR)/$$p.scad 2>&1 \
-			| grep -E 'ECHO|Simple|WARNING|ERROR'; \
+			| grep -E 'ECHO|Simple|manifold|Status|Genus|WARNING|ERROR'; \
 	done
 
 clean:

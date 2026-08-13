@@ -229,7 +229,7 @@ make          # export all STLs to stl/
 make check    # render everything, confirm meshes are manifold
 ```
 
-`make check` prints derived dimensions and a manifold verdict for each part. "Simple: yes" means it will slice. Anything else will not.
+`make check` prints derived dimensions and a manifold verdict for each part. `(manifold)` with `Status: NoError` means it will slice. Anything else will not. (Older OpenSCAD builds print "Simple: yes" for the same thing.)
 
 ### Where it gets printed
 

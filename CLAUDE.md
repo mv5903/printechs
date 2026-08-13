@@ -47,7 +47,10 @@ docs/       Build plan, shared with others.
   dimensions. Keep them — they're the fastest way to catch a
   parameter change that silently broke something.
 - Verify any geometry change renders manifold before committing:
-  `make check`. "Simple: yes" in the output means manifold.
+  `make check`. `(manifold)` plus `Status: NoError` in the output
+  means it will slice. (OpenSCAD <= 2021 phrased this as
+  "Simple: yes"; the installed build here is 2026.06 and uses the
+  newer wording.)
 
 ## Current status
 
