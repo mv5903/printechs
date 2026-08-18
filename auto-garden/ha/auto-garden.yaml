@@ -1,0 +1,213 @@
+# Home Assistant package for the balcony irrigation system.
+#
+# Drop in config/packages/auto-garden.yaml and add to configuration.yaml:
+#   homeassistant:
+#     packages: !include_dir_named packages
+#
+# WRITTEN, NEVER LOADED. Entity IDs assume the ESPHome device's
+# friendly_name is "Balcony Garden" — modern ESPHome derives
+# sensor.balcony_garden_tank_level from that. Confirm in
+# Developer Tools > States after first flash before trusting these.
+#
+# Weather entity, notify target and the rain sensor are placeholders.
+
+input_number:
+  garden_zone1_duration:
+    name: Garden Zone 1 duration
+    min: 0
+    max: 300
+    step: 10
+    unit_of_measurement: s
+    icon: mdi:timer-outline
+    initial: 120
+
+  garden_zone2_duration:
+    name: Garden Zone 2 duration
+    min: 0
+    max: 300
+    step: 10
+    unit_of_measurement: s
+    icon: mdi:timer-outline
+    initial: 60
+
+  garden_soil_wet_threshold:
+    name: Garden soil wet threshold
+    min: 20
+    max: 90
+    step: 5
+    unit_of_measurement: "%"
+    initial: 55
+
+input_boolean:
+  garden_irrigation_enabled:
+    name: Garden irrigation enabled
+    icon: mdi:water-pump
+    initial: true
+
+  garden_balcony_is_covered:
+    name: Balcony is covered
+    icon: mdi:home-roof
+    # If an overhang keeps rain off the pots, the rain skip is a lie.
+    initial: false
+
+template:
+  - sensor:
+      # Seasonal multiplier applied to the base duration. Derived from
+      # the frequency table in docs/growing-plan.md: summer roughly
+      # triples autumn demand.
+      - name: Garden season factor
+        unique_id: garden_season_factor
+        state: >
+          {% set m = now().month %}
+          {% if m in [12, 1, 2, 3] %}0
+          {% elif m in [4, 5, 10] %}1.0
+          {% elif m in [6, 9] %}1.4
+          {% else %}2.0
+          {% endif %}
+
+automation:
+  - id: garden_morning_water
+    alias: Garden - morning watering
+    description: >
+      Zone 1 (thirsty herbs) at 06:00. Duration scales with season.
+      Skipped on low tank, recent rain, wet soil, or a freeze.
+    trigger:
+      - platform: time
+        at: "06:00:00"
+    condition:
+      - condition: state
+        entity_id: input_boolean.garden_irrigation_enabled
+        state: "on"
+      - condition: numeric_state
+        entity_id: sensor.balcony_garden_tank_level
+        above: 15
+      - condition: numeric_state
+        entity_id: sensor.garden_season_factor
+        above: 0
+      # Freeze hold. Watering into a pot that is about to freeze
+      # does the roots no favours.
+      - condition: numeric_state
+        entity_id: sensor.balcony_garden_temperature
+        above: 4
+      # Rain skip, only meaningful if the balcony is actually open.
+      - condition: or
+        conditions:
+          - condition: state
+            entity_id: input_boolean.garden_balcony_is_covered
+            state: "on"
+          - condition: numeric_state
+            entity_id: sensor.rain_last_24h   # PLACEHOLDER
+            below: 5
+      # Advisory veto: if the soil still reads wet, skip.
+      - condition: or
+        conditions:
+          - condition: state
+            entity_id: sensor.balcony_garden_soil_moisture_1
+            state: "unavailable"
+          - condition: template
+            value_template: >
+              {{ states('sensor.balcony_garden_soil_moisture_1') | float(0)
+                 < states('input_number.garden_soil_wet_threshold') | float(55) }}
+    action:
+      - service: esphome.auto_garden_water
+        data:
+          zone: 1
+          seconds: >
+            {{ (states('input_number.garden_zone1_duration') | float(120)
+                * states('sensor.garden_season_factor') | float(1)) | round(0) | int }}
+
+  - id: garden_second_cycle_hot_day
+    alias: Garden - second cycle on hot days
+    description: >
+      Small pots in July do not last a full day above 32 C. Late
+      afternoon, not evening: foliage still dries before dark.
+    trigger:
+      - platform: time
+        at: "17:00:00"
+    condition:
+      - condition: state
+        entity_id: input_boolean.garden_irrigation_enabled
+        state: "on"
+      - condition: numeric_state
+        entity_id: sensor.balcony_garden_temperature
+        above: 32
+      - condition: numeric_state
+        entity_id: sensor.balcony_garden_tank_level
+        above: 20
+    action:
+      - service: esphome.auto_garden_water
+        data:
+          zone: 1
+          seconds: >
+            {{ (states('input_number.garden_zone1_duration') | float(120)
+                * 0.5) | round(0) | int }}
+
+  - id: garden_tank_low_warning
+    alias: Garden - tank low warning
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.balcony_garden_tank_level
+        below: 20
+        for: "00:10:00"
+    action:
+      - service: notify.mobile_app   # PLACEHOLDER
+        data:
+          title: Balcony tank low
+          message: >
+            Tank at {{ states('sensor.balcony_garden_tank_level') }}%
+            ({{ states('sensor.balcony_garden_tank_volume') }} L).
+            About {{ (states('sensor.balcony_garden_tank_volume') | float(0) / 1.0)
+                     | round(0) }} days left at current use.
+
+  - id: garden_tank_empty
+    alias: Garden - tank empty
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.balcony_garden_tank_low_float
+        to: "on"
+        for: "00:01:00"
+    action:
+      - service: notify.mobile_app   # PLACEHOLDER
+        data:
+          title: Balcony tank EMPTY
+          message: Watering is suspended until the tank is refilled.
+
+  - id: garden_delivery_shortfall
+    alias: Garden - watering delivered less than expected
+    description: >
+      The clog detector. Expected volume is emitters x 2 L/h x runtime.
+      Adjust the 0.033 factor when the emitter count changes.
+    trigger:
+      - platform: state
+        entity_id: sensor.balcony_garden_last_cycle_volume
+    condition:
+      - condition: template
+        value_template: >
+          {% set delivered = states('sensor.balcony_garden_last_cycle_volume') | float(0) %}
+          {% set secs = states('input_number.garden_zone1_duration') | float(120) %}
+          {% set expected = secs * 0.033 %}
+          {{ delivered < expected * 0.5 }}
+    action:
+      - service: notify.mobile_app   # PLACEHOLDER
+        data:
+          title: Irrigation delivered less than expected
+          message: >
+            Only {{ states('sensor.balcony_garden_last_cycle_volume') }} L moved.
+            Check for a clogged emitter, an air lock, or a dry suction line.
+
+  - id: garden_freeze_warning
+    alias: Garden - freeze warning
+    description: >
+      Worth more than the watering. Cue to bring rosemary and any
+      tender pot indoors, and to check the winterisation checklist.
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.balcony_garden_temperature
+        below: 3
+    action:
+      - service: notify.mobile_app   # PLACEHOLDER
+        data:
+          title: Balcony near freezing
+          message: >
+            {{ states('sensor.balcony_garden_temperature') }} C on the balcony.
+            Bring the rosemary in. If it is November, drain the tank and lines.

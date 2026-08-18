@@ -1,0 +1,462 @@
+# Balcony irrigation controller.
+#
+# WRITTEN, NEVER FLASHED. Pin assignments follow docs/build-plan.md.
+# Calibration values marked CALIBRATE are placeholders and must be
+# measured against the real tank before this is trusted to run
+# unattended.
+#
+# Division of responsibility:
+#   Home Assistant owns the schedule (when, how long, weather skips).
+#   This device owns the interlocks, and enforces them with WiFi down.
+
+substitutions:
+  device_name: auto-garden
+  friendly_name: Balcony Garden
+
+  # CALIBRATE: sensor face to water surface, in metres.
+  # Measure with the tank filled to its marked line, and empty.
+  tank_distance_full: "0.08"
+  tank_distance_empty: "0.42"
+  tank_capacity_l: "19.0"
+
+  # YF-S401: 5880 pulses per litre (98 Hz per L/min).
+  pulses_per_litre: "5880.0"
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  on_boot:
+    priority: 600
+    then:
+      - switch.turn_off: pump_relay
+      - switch.turn_off: valve_a
+      - switch.turn_off: valve_b
+      - switch.turn_off: probe_power
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_key
+  # ESPHome renamed `services:` to `actions:` in 2025.5. If you are
+  # on an older install, rename these two keys back.
+  actions:
+    - action: water
+      variables:
+        zone: int
+        seconds: int
+      then:
+        - script.execute:
+            id: run_zone
+            zone: !lambda "return zone;"
+            seconds: !lambda "return seconds;"
+    - action: stop_watering
+      then:
+        - script.execute: all_stop
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "${device_name} fallback"
+
+captive_portal:
+
+time:
+  - platform: homeassistant
+    id: ha_time
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+
+status_led:
+  pin: GPIO2
+
+globals:
+  - id: last_cycle_ms
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
+  - id: cycle_start_litres
+    type: float
+    restore_value: no
+    initial_value: "0"
+  - id: last_cycle_litres
+    type: float
+    restore_value: no
+    initial_value: "0"
+
+# ---------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------
+
+switch:
+  - platform: gpio
+    id: pump_relay
+    pin: GPIO25
+    restore_mode: ALWAYS_OFF
+    internal: true
+    on_turn_on:
+      - script.execute: pump_watchdog
+      - lambda: id(cycle_start_litres) = id(water_total).state;
+    on_turn_off:
+      - script.stop: pump_watchdog
+
+  - platform: gpio
+    id: valve_a
+    pin: GPIO26
+    restore_mode: ALWAYS_OFF
+    internal: true
+
+  - platform: gpio
+    id: valve_b
+    pin: GPIO27
+    restore_mode: ALWAYS_OFF
+    internal: true
+
+  # Soil probes are only energised during a sample. Continuously
+  # powered capacitive probes in wet soil corrode within weeks.
+  - platform: gpio
+    id: probe_power
+    pin: GPIO19
+    restore_mode: ALWAYS_OFF
+    internal: true
+
+number:
+  - platform: template
+    name: "Pump Max Runtime"
+    id: max_runtime
+    optimistic: true
+    restore_value: true
+    initial_value: 300
+    min_value: 30
+    max_value: 600
+    step: 10
+    unit_of_measurement: s
+    entity_category: config
+
+  - platform: template
+    name: "Tank Cutoff Level"
+    id: cutoff_level
+    optimistic: true
+    restore_value: true
+    initial_value: 8
+    min_value: 0
+    max_value: 50
+    step: 1
+    unit_of_measurement: "%"
+    entity_category: config
+
+# ---------------------------------------------------------------
+# Sensors
+# ---------------------------------------------------------------
+
+binary_sensor:
+  # Wire the float so its contacts OPEN when water drops below it.
+  # Open -> internal pull-up holds the pin high -> "low" is true.
+  # Fail-safe: a cut wire also reads as low and refuses to pump.
+  - platform: gpio
+    id: tank_low_float
+    name: "Tank Low Float"
+    device_class: problem
+    pin:
+      number: GPIO23
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_on: 3s
+      - delayed_off: 10s
+
+  - platform: template
+    name: "Watering"
+    id: watering_active
+    lambda: "return id(pump_relay).state;"
+
+sensor:
+  - platform: ultrasonic
+    id: tank_distance
+    trigger_pin: GPIO17
+    echo_pin: GPIO16
+    update_interval: 60s
+    internal: true
+    pulse_time: 20us
+    timeout: 2.0m
+    filters:
+      # Sloshing and the odd bad echo. Median beats average here.
+      - median:
+          window_size: 5
+          send_every: 5
+      - filter_out: nan
+
+  - platform: template
+    name: "Tank Level"
+    id: tank_level
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    device_class: volume_storage
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      const float d = id(tank_distance).state;
+      if (isnan(d)) return NAN;
+      const float full = ${tank_distance_full};
+      const float empty = ${tank_distance_empty};
+      float pct = (empty - d) / (empty - full) * 100.0f;
+      if (pct < 0.0f) pct = 0.0f;
+      if (pct > 100.0f) pct = 100.0f;
+      return pct;
+
+  - platform: template
+    name: "Tank Volume"
+    unit_of_measurement: L
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      if (isnan(id(tank_level).state)) return NAN;
+      return id(tank_level).state / 100.0f * ${tank_capacity_l};
+
+  - platform: pulse_counter
+    pin: GPIO18
+    id: flow_rate
+    name: "Irrigation Flow"
+    unit_of_measurement: L/min
+    accuracy_decimals: 2
+    update_interval: 5s
+    filters:
+      - lambda: return x / ${pulses_per_litre};
+    total:
+      id: water_total
+      name: "Irrigation Water Total"
+      unit_of_measurement: L
+      accuracy_decimals: 3
+      state_class: total_increasing
+      filters:
+        - lambda: return x / ${pulses_per_litre};
+
+  - platform: template
+    name: "Last Cycle Volume"
+    id: last_cycle_volume
+    unit_of_measurement: L
+    accuracy_decimals: 3
+    # Published at the end of a cycle, not polled. HA compares this
+    # against the volume the runtime should have delivered; a big
+    # shortfall means a clog, an air lock, or an empty tank.
+    update_interval: never
+    lambda: "return id(last_cycle_litres);"
+
+  - platform: bme280_i2c
+    address: 0x76
+    temperature:
+      name: "Balcony Temperature"
+      id: balcony_temp
+    humidity:
+      name: "Balcony Humidity"
+    pressure:
+      name: "Balcony Pressure"
+    update_interval: 5min
+
+  # Advisory only. These drift and corrode; they veto an
+  # unnecessary cycle, they never schedule one.
+  - platform: adc
+    pin: GPIO32
+    id: soil_1
+    name: "Soil Moisture 1"
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    attenuation: 12db
+    update_interval: never
+    filters:
+      # CALIBRATE: probe in dry air, then in a glass of water.
+      - calibrate_linear:
+          - 2.60 -> 0.0
+          - 1.20 -> 100.0
+      - clamp:
+          min_value: 0
+          max_value: 100
+
+  - platform: adc
+    pin: GPIO33
+    id: soil_2
+    name: "Soil Moisture 2"
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    attenuation: 12db
+    update_interval: never
+    filters:
+      - calibrate_linear:
+          - 2.60 -> 0.0
+          - 1.20 -> 100.0
+      - clamp:
+          min_value: 0
+          max_value: 100
+
+  - platform: adc
+    pin: GPIO34
+    id: soil_3
+    name: "Soil Moisture 3"
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    attenuation: 12db
+    update_interval: never
+    filters:
+      - calibrate_linear:
+          - 2.60 -> 0.0
+          - 1.20 -> 100.0
+      - clamp:
+          min_value: 0
+          max_value: 100
+
+  - platform: adc
+    pin: GPIO35
+    id: soil_4
+    name: "Soil Moisture 4"
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    attenuation: 12db
+    update_interval: never
+    filters:
+      - calibrate_linear:
+          - 2.60 -> 0.0
+          - 1.20 -> 100.0
+      - clamp:
+          min_value: 0
+          max_value: 100
+
+interval:
+  - interval: 15min
+    then:
+      - script.execute: sample_soil
+
+# ---------------------------------------------------------------
+# Scripts
+# ---------------------------------------------------------------
+
+script:
+  # The interlock that actually matters. If HA restarts mid-cycle,
+  # or WiFi drops, this still fires and shuts the pump off.
+  - id: pump_watchdog
+    mode: restart
+    then:
+      - delay: !lambda "return (uint32_t)(id(max_runtime).state * 1000);"
+      - logger.log:
+          level: WARN
+          format: "Pump watchdog fired - forcing stop"
+      - script.execute: all_stop
+
+  - id: all_stop
+    mode: restart
+    then:
+      - switch.turn_off: pump_relay
+      - switch.turn_off: valve_a
+      - switch.turn_off: valve_b
+
+  - id: run_zone
+    mode: single
+    parameters:
+      zone: int
+      seconds: int
+    then:
+      - if:
+          condition:
+            lambda: |-
+              if (id(tank_low_float).state) {
+                ESP_LOGW("garden", "Refusing: low float active");
+                return false;
+              }
+              if (isnan(id(tank_level).state)) {
+                ESP_LOGW("garden", "Refusing: no tank level reading");
+                return false;
+              }
+              if (id(tank_level).state < id(cutoff_level).state) {
+                ESP_LOGW("garden", "Refusing: tank at %.0f%%", id(tank_level).state);
+                return false;
+              }
+              if (id(last_cycle_ms) != 0 &&
+                  (millis() - id(last_cycle_ms)) < 30UL * 60UL * 1000UL) {
+                ESP_LOGW("garden", "Refusing: minimum interval not elapsed");
+                return false;
+              }
+              if (seconds < 1 || seconds > (int)id(max_runtime).state) {
+                ESP_LOGW("garden", "Refusing: duration %d out of range", seconds);
+                return false;
+              }
+              return true;
+          then:
+            - lambda: |-
+                ESP_LOGI("garden", "Watering zone %d for %ds", zone, seconds);
+                id(last_cycle_ms) = millis();
+            - if:
+                condition:
+                  lambda: "return zone == 2;"
+                then:
+                  - switch.turn_on: valve_a
+            - if:
+                condition:
+                  lambda: "return zone == 3;"
+                then:
+                  - switch.turn_on: valve_b
+            # Valve first, pump second. Starting a diaphragm pump
+            # into a closed valve deadheads it.
+            - delay: 500ms
+            - switch.turn_on: pump_relay
+            - delay: !lambda "return (uint32_t)seconds * 1000;"
+            - switch.turn_off: pump_relay
+            - delay: 500ms
+            - switch.turn_off: valve_a
+            - switch.turn_off: valve_b
+            - lambda: |-
+                id(last_cycle_litres) = id(water_total).state - id(cycle_start_litres);
+            - component.update: last_cycle_volume
+            - lambda: |-
+                ESP_LOGI("garden", "Cycle delivered %.3f L", id(last_cycle_litres));
+
+  - id: sample_soil
+    mode: single
+    then:
+      - switch.turn_on: probe_power
+      - delay: 2s
+      - component.update: soil_1
+      - component.update: soil_2
+      - component.update: soil_3
+      - component.update: soil_4
+      - switch.turn_off: probe_power
+
+# ---------------------------------------------------------------
+# Manual controls
+# ---------------------------------------------------------------
+
+button:
+  - platform: template
+    name: "Water Zone 1 (2 min)"
+    on_press:
+      - script.execute:
+          id: run_zone
+          zone: 1
+          seconds: 120
+
+  - platform: template
+    name: "Stop Watering"
+    on_press:
+      - script.execute: all_stop
+
+  - platform: template
+    name: "Sample Soil Now"
+    entity_category: diagnostic
+    on_press:
+      - script.execute: sample_soil
+
+  - platform: restart
+    name: "Restart"
+    entity_category: diagnostic
