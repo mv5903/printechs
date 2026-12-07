@@ -7,13 +7,20 @@
 
 
 // ---- CHAIN ----------------------------------------------------
-// !! PLACEHOLDER VALUES !! Measure your actual chain and replace.
-// Method: lay 10 beads against a ruler, measure end to end,
-// divide by 10. That cancels most of your reading error.
+// Measured 2026-12-07 on the real chain (nickel-plated steel ball
+// chain, roller-shade clutch).
+//   pitch: 62mm over 10 pitches on a ruler -> 6.2mm. Trustworthy.
+//   bead:  4.0mm by eye/ruler, but a photo puts it at ~0.70x the
+//          pitch (~4.3mm) and ~0.54x the 8mm stop bead. Most likely
+//          the common 4.5/6.0 roller chain. !! Confirm with calipers
+//          before printing — pocket fit is sensitive to ~0.2mm.
+// Specials on the loop: two 8mm stop beads (removable — pry open)
+// and a 16mm x 6mm breakaway safety connector. None of them can
+// pass the drive wheel; see docs for how the loop is arranged.
 
-bead_diameter = 3.0;   // width of a single bead
-bead_pitch    = 4.0;   // centre-to-centre spacing between beads
-chain_is_metal = false; // metal chains want slightly tighter pockets
+bead_diameter = 4.0;   // width of a single bead (unconfirmed, see above)
+bead_pitch    = 6.2;   // centre-to-centre spacing between beads
+chain_is_metal = true;  // metal chains want slightly tighter pockets
 
 
 // ---- DRIVE WHEEL ----------------------------------------------

@@ -120,9 +120,13 @@ harmless.
    measurements replace them. Measure 10 beads and divide.
 2. Window casing material unknown — solid wood, MDF, or vinyl-
    wrapped. Determines screw type.
-3. `n_pockets = 16` was chosen to put pitch radius near 10mm,
-   which gives roughly 3kg of chain pull from the motor's ~0.3Nm.
-   Revisit if the blind turns out stiff.
+3. **Measured chain force, 2026-12-07:** raising the shade takes
+   **2.74 kg** of pull to break static friction (cans added to a
+   bag hung on the chain until it moved; it then kept moving on
+   its own, so running force is lower). This rules out a direct-
+   drive NEMA 17 (~2.5 kg at a 12mm wheel radius) and the old
+   `n_pockets = 16` / 28BYJ-48 assumptions. Design for roughly
+   2x: ~5.5 kg of pull available.
 
 ## Print settings to request
 
